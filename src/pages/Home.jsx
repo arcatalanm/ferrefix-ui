@@ -7,9 +7,8 @@ import CarruselHome from '../components/CarruselHome';
 import OfertaDestacada from '../components/OfertaDestacada';
 import BannerPromocional from '../components/BannerPromocional';
 import { obtenerProductos, EVENTO_PRODUCTOS_ACTUALIZADOS } from '../data/productos';
-import { ENLACE_POR_DEFECTO, EVENTO_GENERADORES_ACTUALIZADOS, obtenerOfertasGeneradas } from '../data/generadores';
-import bannerSeguridad from '../assets/banners/banner-seguridad.webp';
-import bannerMaderas from '../assets/banners/banner-maderas-estructurales-para-tu-construccion.webp';
+import { usePublicidades, cargarPublicidades } from '../data/publicidades';
+import { BANNERS_ORIGINALES, crearTarjetasPublicidad } from '../data/publicidadesBase';
 import construccion from '../assets/categories/construccion.webp';
 import maderas from '../assets/categories/maderas.webp';
 import herramientas from '../assets/categories/herramientas.webp';
@@ -19,35 +18,23 @@ import electricidad from '../assets/categories/electricidad.webp';
 import pinturas from '../assets/categories/pinturas.webp';
 import ceramicas from '../assets/categories/ceramicas.webp';
 import seguridad from '../assets/categories/seguridad.webp';
-import ofertaMelamina from '../assets/sales/oferta-1-cubierta-melamina-cafe-1.webp';
-import ofertaOsb from '../assets/sales/oferta-2-osb-multiplac.webp';
-import ofertaRanurado from '../assets/sales/oferta-3-terciado-ranurado.webp';
-import ofertaEstructural from '../assets/sales/oferta-4-terciado-estructural.webp';
-import ofertaGuantes from '../assets/sales/guantes-de-nitrilo-card.webp';
-import ofertaLentes from '../assets/sales/lentes-de-protecci-n-card.webp';
-import ofertaChaleco from '../assets/sales/chaleco-reflectante-card.webp';
-import ofertaCasco from '../assets/sales/casco-de-construcci-n-est-ndar-card.webp';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const categorias = [['Construcción', construccion], ['Maderas', maderas], ['Herramientas', herramientas], ['Fijaciones', fijaciones], ['Gasfitería', gasfiteria], ['Electricidad', electricidad], ['Pinturas', pinturas], ['Cerámicas', ceramicas], ['Seguridad', seguridad]];
-const tarjetasSeguridad = [['5422223228', ofertaGuantes], ['5422223229', ofertaLentes], ['5422223230', ofertaChaleco], ['5422223231', ofertaCasco]];
-const tarjetasMaderas = [['5422223224', ofertaMelamina], ['5422223225', ofertaOsb], ['5422223226', ofertaRanurado], ['5422223227', ofertaEstructural]];
 
 export default function Home() {
   const [productos, setProductos] = useState(obtenerProductos);
-  const [ofertas, setOfertas] = useState(obtenerOfertasGeneradas);
+  const { publicidades, cargando, error } = usePublicidades();
+  const activas = publicidades.filter(p => p.activo);
 
   useEffect(() => {
     const actualizar = () => {
       setProductos(obtenerProductos());
-      setOfertas(obtenerOfertasGeneradas());
     };
     window.addEventListener(EVENTO_PRODUCTOS_ACTUALIZADOS, actualizar);
-    window.addEventListener(EVENTO_GENERADORES_ACTUALIZADOS, actualizar);
     return () => {
       window.removeEventListener(EVENTO_PRODUCTOS_ACTUALIZADOS, actualizar);
-      window.removeEventListener(EVENTO_GENERADORES_ACTUALIZADOS, actualizar);
     };
   }, []);
 
@@ -57,7 +44,8 @@ export default function Home() {
     if (typeof window.matchMedia !== 'function') return undefined; // entornos sin matchMedia (tests)
     const mm = gsap.matchMedia();
     const refrescar = () => ScrollTrigger.refresh();
-    contenedor.current.querySelectorAll('img').forEach(img => {
+    const imagenes = contenedor.current.querySelectorAll('img');
+    imagenes.forEach(img => {
       if (!img.complete) img.addEventListener('load', refrescar, { once: true });
     });
 
@@ -94,29 +82,17 @@ export default function Home() {
       });
     });
 
-    return () => mm.revert();
-  }, { scope: contenedor, dependencies: [productos.length > 0] });
+    return () => {
+      imagenes.forEach(img => img.removeEventListener('load', refrescar));
+      mm.revert();
+    };
+  }, { scope: contenedor, dependencies: [productos.length > 0, activas.map(p => p.id).join(',')], revertOnUpdate: true });
 
   // Las tarjetas cargan después del catálogo: recalcular posiciones de ScrollTrigger
   useEffect(() => {
     const id = window.setTimeout(() => ScrollTrigger.refresh(), 400);
     return () => window.clearTimeout(id);
-  }, [productos.length, ofertas.length]);
-
-  const crearOfertas = (tarjetas, personalizadas = []) => tarjetas.map(([id, imagen], indice) => {
-    const producto = productos.find(p => String(p.idProducto) === id);
-    const generada = personalizadas[indice];
-    if (!producto && !generada) return null;
-    return {
-      img: generada?.imagen || imagen,
-      imgRespaldo: imagen,
-      linkRespaldo: producto ? '/producto/' + producto.idProducto : ENLACE_POR_DEFECTO,
-      altRespaldo: producto?.nombre || 'Oferta destacada',
-      link: generada?.enlace && generada.enlace !== ENLACE_POR_DEFECTO
-        ? generada.enlace : producto ? '/producto/' + producto.idProducto : ENLACE_POR_DEFECTO,
-      alt: generada?.alt || producto?.nombre || 'Oferta destacada',
-    };
-  }).filter(Boolean);
+  }, [productos.length, publicidades]);
 
   return (
     <div className="home-content" ref={contenedor}>
@@ -140,14 +116,17 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <div className="home-bloque">
-        <BannerPromocional imagen={bannerSeguridad} alt="Protección para la construcción: equípate seguro" enlace="/catalogo?categoria=Seguridad" />
-        <OfertaDestacada ofertas={crearOfertas(tarjetasSeguridad)} />
-      </div>
-      <div className="home-bloque">
-        <BannerPromocional imagen={bannerMaderas} alt="Maderas estructurales para tu construcción" enlace="/catalogo?categoria=Maderas" />
-        <OfertaDestacada ofertas={crearOfertas(tarjetasMaderas, ofertas)} />
-      </div>
+      {error && <div className="container mb-4" role="status">
+        <p>No se pudieron actualizar las publicidades. <button type="button" className="btn btn-sm btn-outline-dark" onClick={cargarPublicidades} disabled={cargando}>Reintentar</button></p>
+      </div>}
+      {activas.map(publicidad => <div className="home-bloque" key={publicidad.id} data-publicidad={publicidad.id}>
+        <BannerPromocional
+          imagen={BANNERS_ORIGINALES[publicidad.estilo]}
+          titulo={publicidad.estilo === 'cartel' ? publicidad.titulo : undefined}
+          subtitulo={publicidad.subtitulo} alt={publicidad.titulo} enlace={publicidad.enlace}
+          tamanoTitulo={publicidad.tamanoTitulo} tamanoSubtitulo={publicidad.tamanoSubtitulo} />
+        <OfertaDestacada ofertas={crearTarjetasPublicidad(publicidad, productos)} />
+      </div>)}
     </div>
   );
 }

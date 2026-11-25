@@ -107,7 +107,7 @@ const calcularPrecios = ({ modo, precioVenta, descuento, precioOferta, redondear
   };
 };
 
-function GeneradorProductos({ productos = [] }) {
+function GeneradorProductos({ productos = [], publicidadId = 'maderas' }) {
   const estadoGeneradores = useEstadoGeneradores();
   const canvasRef = useRef(null);
   const lectorRef = useRef(null);
@@ -118,10 +118,11 @@ function GeneradorProductos({ productos = [] }) {
   const [cargandoImagen, setCargandoImagen] = useState(false);
 
   const [slotActivo, setSlotActivo] = useState(0);
-  const [ofertas, setOfertas] = useState(obtenerOfertasGeneradas);
+  const [ofertas, setOfertas] = useState(() => obtenerOfertasGeneradas(publicidadId));
+  const ofertasGuardadasRef = useRef(ofertas);
   const [enlaces, setEnlaces] = useState(() => {
-    const borradores = obtenerEnlacesOferta();
-    const guardadas = obtenerOfertasGeneradas();
+    const borradores = obtenerEnlacesOferta(publicidadId);
+    const guardadas = obtenerOfertasGeneradas(publicidadId);
     return Array.from(
       { length: TOTAL_SLOTS_OFERTA },
       (_, indice) => borradores[indice] || guardadas[indice]?.enlace || ENLACE_POR_DEFECTO
@@ -160,8 +161,13 @@ function GeneradorProductos({ productos = [] }) {
 
   useEffect(() => {
     const sincronizar = () => {
-      setOfertas(obtenerOfertasGeneradas());
-      setEnlaces(obtenerEnlacesOferta().map(enlace => enlace || ENLACE_POR_DEFECTO));
+      const nuevas = obtenerOfertasGeneradas(publicidadId);
+      const anteriores = ofertasGuardadasRef.current;
+      setOfertas(nuevas);
+      setEnlaces(actual => actual.map((enlace, indice) =>
+        nuevas[indice]?.enlace === anteriores[indice]?.enlace
+          ? enlace : nuevas[indice]?.enlace || ENLACE_POR_DEFECTO));
+      ofertasGuardadasRef.current = nuevas;
     };
 
     window.addEventListener(EVENTO_GENERADORES_ACTUALIZADOS, sincronizar);
@@ -169,7 +175,7 @@ function GeneradorProductos({ productos = [] }) {
     return () => {
       window.removeEventListener(EVENTO_GENERADORES_ACTUALIZADOS, sincronizar);
     };
-  }, []);
+  }, [publicidadId]);
 
   useEffect(() => {
     let activo = true;
@@ -341,7 +347,7 @@ function GeneradorProductos({ productos = [] }) {
         imagen: resultado.url,
         enlace: enlaceFinal,
         alt: form.nombre || `Oferta destacada ${slotActivo + 1}`
-      });
+      }, publicidadId);
 
       if (!guardado) {
         throw new Error('No se pudo guardar la referencia de la oferta generada.');
@@ -355,7 +361,7 @@ function GeneradorProductos({ productos = [] }) {
 
       setMensaje({
         tipo: 'ok',
-        texto: `Imagen WebP (${formatearBytes(blob.size)}) guardada en las ofertas de este navegador.`
+        texto: `Tarjeta (${formatearBytes(blob.size)}) guardada en media/productos y en esta publicidad. Cuando termines, pulsa «Guardar como Home inicial» para conservar la configuración del Home.`
       });
     } catch (error) {
       setMensaje({
@@ -370,11 +376,11 @@ function GeneradorProductos({ productos = [] }) {
   };
 
   const handleQuitarOferta = async () => {
-    try { if (await eliminarOfertaGenerada(slotActivo)) {
-      setOfertas(obtenerOfertasGeneradas());
+    try { if (await eliminarOfertaGenerada(slotActivo, publicidadId)) {
+      setOfertas(obtenerOfertasGeneradas(publicidadId));
       setMensaje({
         tipo: 'ok',
-        texto: `Se restauró la oferta base de la posición ${slotActivo + 1}.`
+        texto: `Se quitó la tarjeta de la posición ${slotActivo + 1}. En los bloques originales se recupera la tarjeta base.`
       });
     }
     } catch (error) { setMensaje({ tipo: 'error', texto: error.message }); }

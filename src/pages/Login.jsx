@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { iniciarSesion, registrarUsuario } from '../data/auth';
-import { validadores, validarFormulario, formatearRut } from '../data/validaciones';
+import { validadores, validarFormulario, formatearRut, formatearTelefono } from '../data/validaciones';
 import ProgresoCompra from '../components/ProgresoCompra';
 
 function Login() {
@@ -18,6 +18,7 @@ function Login() {
   const [apellidoMaterno, setApellidoMaterno] = useState('');
   const [rut, setRut] = useState('');
   const [email, setEmail] = useState('');
+  const [telefono, setTelefono] = useState('');
   const [identificador, setIdentificador] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -30,10 +31,10 @@ function Login() {
     modo === 'registro'
       ? { nombre: validadores.nombrePersona('El primer nombre'), segNombre: validadores.nombrePersona('El segundo nombre', false),
           apellidoPaterno: validadores.nombrePersona('El apellido paterno'), apellidoMaterno: validadores.nombrePersona('El apellido materno', false),
-          rut: validadores.rut, email: validadores.email, password: validadores.password }
+          rut: validadores.rut, email: validadores.email, telefono: validadores.telefono, password: validadores.password }
       : { identificador: validadores.identificador, password: validadores.requerido('La contraseña') };
 
-  const valores = { nombre, segNombre, apellidoPaterno, apellidoMaterno, rut, email, identificador, password };
+  const valores = { nombre, segNombre, apellidoPaterno, apellidoMaterno, rut, email, telefono, identificador, password };
 
   const handleChange = (campo, valor, setter) => {
     setter(valor);
@@ -159,6 +160,15 @@ function Login() {
                       <input id="acceso-rut" className={claseCampo('rut')} value={rut} maxLength={12} required
                         onChange={(e) => handleChange('rut', formatearRut(e.target.value), setRut)} onBlur={() => handleBlur('rut')} />
                       {errores.rut && <div className="invalid-feedback">{errores.rut}</div>}
+                    </div>
+                    <div className="mb-3">
+                      <label htmlFor="acceso-telefono" className="form-label auth-label mb-1">Teléfono de contacto *</label>
+                      <input id="acceso-telefono" type="tel" autoComplete="tel" className={claseCampo('telefono')}
+                        value={telefono} maxLength={20} required placeholder="+56 9 1234 5678"
+                        onChange={e => handleChange('telefono', formatearTelefono(e.target.value), setTelefono)}
+                        onBlur={() => handleBlur('telefono')} aria-invalid={Boolean(errores.telefono)}
+                        aria-describedby={errores.telefono ? 'acceso-telefono-error' : undefined} />
+                      {errores.telefono && <div id="acceso-telefono-error" className="invalid-feedback">{errores.telefono}</div>}
                     </div>
                   </>
                 )}

@@ -17,10 +17,11 @@ import {
   EVENTO_SESION_ACTUALIZADA
 } from '../data/auth';
 import ImagenProductoUploader from '../components/ImagenProductoUploader';
-import GeneradorProductos from '../components/GeneradorProductos';
+import GeneradorPublicidades from '../components/GeneradorPublicidades';
 import DescripcionProducto from '../components/DescripcionProducto';
 import EditorTiptap from '../components/EditorTiptap';
 import EditorMaquinaria from '../components/EditorMaquinaria';
+import HistorialRegistros from '../components/HistorialRegistros';
 import { mostrarToast } from '../components/ToastNotificacion';
 import { validadores } from '../data/validaciones';
 import { obtenerContratosArriendo, obtenerMaquinarias, EVENTO_MAQUINARIAS_ACTUALIZADAS, useEstadoArriendos, cargarContratosArriendo, cargarMaquinarias } from '../data/maquinarias';
@@ -71,7 +72,6 @@ function Admin() {
   const [subiendoImagen, setSubiendoImagen] = useState(false);
   const [errorProducto, setErrorProducto] = useState('');
   const [productoAEliminar, setProductoAEliminar] = useState(null);
-  const [ordenSeleccionada, setOrdenSeleccionada] = useState(null);
   const [mensajeAlerta, setMensajeAlerta] = useState(null);
 
   useEffect(() => {
@@ -674,58 +674,7 @@ function Admin() {
               </span>
             </div>
 
-            <div className="table-responsive">
-              <table className="table admin-table align-middle mb-0">
-                <thead>
-                  <tr>
-                    <th>N° Orden</th>
-                    <th>Fecha / Hora</th>
-                    <th>Cliente</th>
-                    <th>Dirección de Entrega</th>
-                    <th>Método de Pago</th>
-                    <th className="admin-ta-end">Total del pedido</th>
-                    <th>Estado</th>
-                    <th className="admin-ta-end">Acción</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ordenes.map((ord) => (
-                    <tr key={ord.idOrden}>
-                      <td className="admin-cell-price">
-                        #{ord.idOrden}
-                      </td>
-                      <td className="admin-muted">{ord.fecha}</td>
-                      <td>
-                        <div className="admin-cell-strong">{ord.cliente.nombre}</div>
-                        <div className="admin-order-email">{ord.cliente.email}</div>
-                      </td>
-                      <td className="admin-td-address admin-muted marca-truncar">
-                        {ord.cliente.direccion}
-                      </td>
-                      <td className="admin-muted">{ord.metodoPago}</td>
-                      <td className="admin-ta-end admin-cell-price">
-                        {formatearCLP(ord.total)}
-                      </td>
-                      <td>
-                        <span className="admin-badge-soft">
-                          {ord.estado}
-                        </span>
-                      </td>
-                      <td className="admin-ta-end">
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-dark rounded-1 py-0 px-2"
-                          onClick={() => setOrdenSeleccionada(ord)}
-                        >
-                          Ver pedido
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
+            <HistorialRegistros registros={ordenes} />
           </div>
         )}
 
@@ -739,28 +688,7 @@ function Admin() {
             </div>}
             {estadoArriendos.cargandoContratos && <p role="status">Actualizando arriendos…</p>}
             {arriendos.length === 0 ? (!estadoArriendos.cargandoContratos && !estadoArriendos.errorContratos && <p className="mb-0 py-4 text-center">Todavía no hay arriendos registrados.</p>) : (
-              <div className="table-responsive">
-                <table className="table admin-table align-middle mb-0">
-                  <thead><tr><th>Contrato</th><th>Cliente</th><th>Maquinaria</th><th>Inicio</th><th>Término</th><th>Días</th><th>Total</th><th>Estado</th><th>Datos de entrega</th></tr></thead>
-                  <tbody>{arriendos.map((contrato) => (
-                    <tr key={contrato.idContrato}>
-                      <td>{contrato.idContrato}<div className="admin-muted">{contrato.fechaContrato}</div></td>
-                      <td>{contrato.usuario?.nombre || 'Sin nombre'}<div className="admin-muted">{contrato.usuario?.email}</div></td>
-                      <td>{contrato.nombreMaquina}<div className="admin-muted">{formatearCLP(contrato.tarifaDia)} / día</div></td>
-                      <td>{contrato.fechaInicio}</td><td>{contrato.fechaTermino}</td><td>{contrato.diasArriendo}</td>
-                      <td className="admin-cell-price">{formatearCLP(contrato.totalPagar)}</td>
-                      <td><span className="admin-badge-soft">{contrato.estado}</span></td>
-                      <td><details><summary>Ver datos</summary>
-                        <dl className="mb-0 mt-2">
-                          <dt>RUT</dt><dd>{contrato.usuario?.rut || 'No informado'}</dd>
-                          <dt>Teléfono</dt><dd>{contrato.usuario?.telefono || 'No informado'}</dd>
-                          <dt>Dirección</dt><dd>{[contrato.usuario?.direccion, contrato.usuario?.comuna, contrato.usuario?.region].filter(Boolean).join(', ') || 'No informada'}</dd>
-                        </dl>
-                      </details></td>
-                    </tr>
-                  ))}</tbody>
-                </table>
-              </div>
+              <HistorialRegistros registros={arriendos} arriendos />
             )}
           </section>
         )}
@@ -786,7 +714,7 @@ function Admin() {
 
         {tabActiva === 'generadores' && (
           <div>
-            <GeneradorProductos productos={productos} />
+            <GeneradorPublicidades productos={productos} />
           </div>
         )}
 
@@ -1007,72 +935,7 @@ function Admin() {
         </div>
       )}
 
-      {ordenSeleccionada && (
-        <div className="modal modal-backdrop-custom fade show d-block" tabIndex="-1">
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content rounded-1 border-0 shadow">
-              <div className="modal-header admin-modal-head border-bottom py-2 px-3">
-                <h5 className="modal-title admin-modal-title mb-0">
-                  Pedido #{ordenSeleccionada.idOrden}
-                </h5>
-                <button type="button" className="btn-close btn-close-sm" onClick={() => setOrdenSeleccionada(null)}></button>
-              </div>
 
-              <div className="modal-body p-3">
-                <div className="border-bottom pb-2 mb-3">
-                  <div className="admin-cell-strong">FERREFIX</div>
-                  <small className="admin-muted">RUT: 76.845.120-K | Antonio Varas 666, Providencia</small>
-                </div>
-
-                <div className="admin-muted mb-3">
-                  <div><strong>Fecha:</strong> {ordenSeleccionada.fecha}</div>
-                  <div><strong>Cliente:</strong> {ordenSeleccionada.cliente.nombre}</div>
-                  <div><strong>Email:</strong> {ordenSeleccionada.cliente.email}</div>
-                  <div><strong>Dirección:</strong> {ordenSeleccionada.cliente.direccion}</div>
-                  <div><strong>Método:</strong> {ordenSeleccionada.metodoPago}</div>
-                </div>
-
-                <div className="table-responsive border rounded-1 mb-3">
-                  <table className="table table-sm align-middle mb-0 admin-ticket-table">
-                    <thead className="table-light">
-                      <tr>
-                        <th>Ítem</th>
-                        <th className="admin-ta-center">Cant.</th>
-                        <th className="admin-ta-end">Subtotal</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {ordenSeleccionada.items.map((item, idx) => (
-                        <tr key={idx}>
-                          <td>{item.nombre}</td>
-                          <td className="admin-ta-center">{item.cantidad}</td>
-                          <td className="admin-ta-end admin-mono">{formatearCLP(item.precioUnitario * item.cantidad)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="d-flex justify-content-between align-items-center pt-2 border-top">
-                  <span className="admin-cell-strong">Total:</span>
-                  <span className="admin-total-value">{formatearCLP(ordenSeleccionada.total)}</span>
-                </div>
-              </div>
-
-              <div className="modal-footer admin-modal-foot border-top py-2 px-3">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm rounded-1"
-                  onClick={() => setOrdenSeleccionada(null)}
-                >
-                  Cerrar
-                </button>
-              </div>
-
-            </div>
-          </div>
-        </div>
-      )}
 
     </div>
   );

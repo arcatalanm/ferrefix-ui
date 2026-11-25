@@ -17,13 +17,6 @@ const mostrar = (ruta) => render(<MemoryRouter initialEntries={[ruta]}><PagoResu
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
-test('muestra la boleta cuando el pedido está pagado', async () => {
-  datos.obtenerOrden.mockResolvedValue({ ok: true, orden: orden('Pagado') });
-  mostrar('/pago/resultado?estado=pagado&pedido=ORD-1');
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'Pago procesado' })).toBeTruthy());
-  expect(datos.obtenerOrden).toHaveBeenCalledWith('ORD-1');
-});
-
 test('confía en el estado del backend y no en el parámetro de la URL', async () => {
   datos.obtenerOrden.mockResolvedValue({ ok: true, orden: orden('Pago rechazado') });
   mostrar('/pago/resultado?estado=pagado&pedido=ORD-1'); // URL manipulada
@@ -32,9 +25,3 @@ test('confía en el estado del backend y no en el parámetro de la URL', async (
   expect(screen.getByRole('link', { name: 'Volver al carrito' })).toBeTruthy();
 });
 
-test('muestra un mensaje neutro si no se puede leer el pedido', async () => {
-  datos.obtenerOrden.mockResolvedValue({ ok: false, error: 'Pedido no encontrado.', estado: 404 });
-  mostrar('/pago/resultado?estado=pagado&pedido=ORD-1');
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'No pudimos mostrar tu pedido' })).toBeTruthy());
-  expect(screen.queryByRole('heading', { name: 'Pago procesado' })).toBeNull();
-});

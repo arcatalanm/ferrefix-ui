@@ -10,7 +10,7 @@ import { cargarMaquinarias, cargarContratosArriendo, obtenerMaquinarias } from '
 import { useSesion } from './data/auth';
 import { cargarOrdenes } from './data/ordenes';
 import { cargarCarrito } from './data/carrito';
-import { cargarOfertas } from './data/generadores';
+import { cargarPublicidades } from './data/publicidades';
 import { useAccessibleDialogs } from './utils/accesibilidad';
 import Home from './pages/Home';
 import Catalogo from './pages/Catalogo';
@@ -39,7 +39,12 @@ export default function App() {
   const estadoCatalogo = useEstadoCatalogo();
   const sesion = useSesion();
   useEffect(() => { cargarProductos(); }, []);
-  useEffect(() => { cargarOfertas(); }, []);
+  useEffect(() => {
+    cargarPublicidades();
+    const actualizar = () => { if (document.visibilityState !== 'hidden') cargarPublicidades(); };
+    window.addEventListener('focus', actualizar);
+    return () => window.removeEventListener('focus', actualizar);
+  }, []);
   useEffect(() => { cargarCarrito(); }, [sesion]);
   useEffect(() => {
     const enArriendos = location.pathname === '/arriendos' || location.pathname.startsWith('/arriendos/');

@@ -47,7 +47,7 @@ const PREGUNTAS = [
   {
     categoria: 'Cuenta y Cotizaciones',
     pregunta: '¿Necesito crear una cuenta para comprar?',
-    respuesta: 'No es obligatorio, pero al registrarte autocompletamos tus datos de despacho y puedes revisar tus pedidos. Las cotizaciones por volumen también están disponibles sin cuenta.'
+    respuesta: 'Para efectuar compras o arrendar maquinaria debes iniciar sesión y guardar tus datos de cliente completos en Mi cuenta. Así podrás consultar las boletas y comprobantes en tu historial. Las cotizaciones por volumen están disponibles sin cuenta.'
   },
   {
     categoria: 'Cuenta y Cotizaciones',

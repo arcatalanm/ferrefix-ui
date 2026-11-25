@@ -15,6 +15,8 @@ import TarjetaMaquina from '../components/TarjetaMaquina';
 import { contarPor, rangoPrecios, filtrarItems, ordenarItems, leerFiltros, escribirFiltros, hayFiltrosActivos } from '../utils/filtros';
 import { obtenerSesionActiva, useSesion, EVENTO_SESION_ACTUALIZADA } from '../data/auth';
 import { nombreCompleto } from '../utils/usuario';
+import { datosClienteCompletos, rutaCompletarDatos } from '../utils/datosCliente';
+import BoletaArriendo from '../components/BoletaArriendo';
 import { REGIONES_CHILE, normalizarRegion, obtenerComunas } from '../data/chile';
 import {
   validadores,
@@ -115,9 +117,9 @@ function Arriendos() {
       navigate('/login');
       return;
     }
-    if (!sesionActiva.rut || !sesionActiva.apellidoPaterno) {
-      mostrarToast({ titulo: 'Completa tu perfil', mensaje: 'Guarda tu RUT y apellido paterno antes de arrendar.', tipo: 'warning' });
-      navigate('/cuenta');
+    if (!datosClienteCompletos(sesionActiva)) {
+      mostrarToast({ titulo: 'Completa tus datos de cliente', mensaje: 'Guarda tus datos personales, teléfono y dirección en Mi cuenta antes de arrendar.', tipo: 'warning' });
+      navigate(rutaCompletarDatos('/arriendos'));
       return;
     }
     setMaquinaSeleccionada(maq);
@@ -188,6 +190,10 @@ function Arriendos() {
   const handleConfirmarArriendo = async (e) => {
     e.preventDefault();
     if (guardando) return;
+    if (!datosClienteCompletos(obtenerSesionActiva())) {
+      navigate(obtenerSesionActiva() ? rutaCompletarDatos('/arriendos') : '/login?volver=/arriendos');
+      return;
+    }
     setErrorMsg('');
 
     const nuevosErrores = validarFormulario(REGLAS_VALIDACION, form);
@@ -547,7 +553,7 @@ function Arriendos() {
 
       {contratoGenerado && (
         <div className="modal modal-backdrop-custom fade show d-block" tabIndex="-1">
-          <div className="modal-dialog modal-dialog-centered">
+          <div className="modal-dialog modal-dialog-centered modal-lg">
             <div className="modal-content rounded-1 border-0 shadow">
               <div className="modal-header arriendo-modal-head border-bottom py-2 px-3">
                 <h5 className="modal-title arriendo-modal-title mb-0">
@@ -556,28 +562,8 @@ function Arriendos() {
                 <button type="button" className="btn-close btn-close-sm" onClick={() => setContratoGenerado(null)}></button>
               </div>
 
-              <div className="modal-body p-4">
-                <div className="arriendo-contract-head pb-3 border-bottom mb-3">
-                  <div className="arriendo-ok-icon mb-1">✓</div>
-                  <h6 className="arriendo-contract-title mb-2">¡Arriendo Registrado Exitosamente!</h6>
-                  <span className="arriendo-contract-code">
-                    Código: #{contratoGenerado.idContrato}
-                  </span>
-                </div>
-
-                <div className="arriendo-contract-list mb-3">
-                  <div><strong>Máquina:</strong> {contratoGenerado.nombreMaquina} (#{contratoGenerado.idMaquina})</div>
-                  <div><strong>Cliente:</strong> {contratoGenerado.usuario.nombre}</div>
-                  <div><strong>RUN:</strong> {contratoGenerado.usuario.rut}</div>
-                  <div><strong>Contacto:</strong> {contratoGenerado.usuario.telefono} | {contratoGenerado.usuario.email}</div>
-                  <div><strong>Faena:</strong> {contratoGenerado.usuario.direccion}, {contratoGenerado.usuario.comuna}</div>
-                  <div><strong>Vigencia:</strong> {contratoGenerado.fechaInicio} al {contratoGenerado.fechaTermino} ({contratoGenerado.diasArriendo} días)</div>
-                </div>
-
-                <div className="arriendo-summary p-3 d-flex justify-content-between align-items-center">
-                  <span className="arriendo-total-name">Total Arriendo:</span>
-                  <span className="arriendo-contract-total">{formatearCLP(contratoGenerado.totalPagar)}</span>
-                </div>
+              <div className="modal-body p-3">
+                <BoletaArriendo contrato={contratoGenerado} />
               </div>
 
               <div className="modal-footer arriendo-modal-foot border-top py-2 px-3">

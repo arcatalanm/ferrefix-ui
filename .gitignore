@@ -25,6 +25,20 @@ coverage/
 .cache/
 .env
 .env.*
-.env.example
+!.env.example
 docs
+
+# Artefactos y archivos locales
+.eslintcache
+.vite/
+*.tsbuildinfo
+playwright-report/
+test-results/
+*.tar
+*.tar.gz
+*.zip
+*.pem
+*.key
+Thumbs.db
+Desktop.ini
 

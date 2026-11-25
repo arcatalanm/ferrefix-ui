@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import ProgresoCompra from '../components/ProgresoCompra';
 import ResumenCompra from '../components/ResumenCompra';
 import SelectorCantidad from '../components/SelectorCantidad';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { datosClienteCompletos, rutaCompletarDatos } from '../utils/datosCliente';
 import {
   obtenerCarrito,
   actualizarCantidad,
@@ -50,7 +51,8 @@ function Carrito() {
   const idSolicitud = useRef(crypto.randomUUID());
 
   const location = useLocation();
-  const [pasoActual, setPasoActual] = useState(() => sesion && new URLSearchParams(location.search).get('paso') === 'entrega' ? 'entrega' : 'carrito');
+  const navigate = useNavigate();
+  const [pasoActual, setPasoActual] = useState(() => datosClienteCompletos(sesion) && new URLSearchParams(location.search).get('paso') === 'entrega' ? 'entrega' : 'carrito');
   const [ordenCreada, setOrdenCreada] = useState(null);
   const [alertaStock, setAlertaStock] = useState(null);
 
@@ -157,6 +159,13 @@ function Carrito() {
   };
 
   const cambiarPaso = paso => {
+    if (paso === 'entrega' || paso === 'pago') {
+      if (!obtenerSesionActiva()) { setPasoActual('sesion'); return; }
+      if (!datosClienteCompletos(obtenerSesionActiva())) {
+        navigate(rutaCompletarDatos('/carrito?paso=entrega'));
+        return;
+      }
+    }
     setPasoActual(paso);
     setAlertaStock(null);
     window.scrollTo(0, 0);
@@ -176,6 +185,8 @@ function Carrito() {
 
   const handleProcesarCompra = async (e) => {
     e.preventDefault();
+
+    if (!datosClienteCompletos(obtenerSesionActiva())) { cambiarPaso('entrega'); return; }
 
     if (items.length === 0 || guardando || estadoCarrito.cargando) return;
 
@@ -336,9 +347,9 @@ function Carrito() {
                   <p>Estás comprando como <strong>{nombreCompleto(sesion)}</strong>.</p>
                   <button type="button" className="btn btn-dark compra-continuar" onClick={() => cambiarPaso('entrega')}>Continuar a entrega</button>
                 </> : <>
-                  <p className="marca-parrafo">Ingresa a tu cuenta para usar tus datos guardados y consultar tus pedidos.</p>
+                  <p className="marca-parrafo">Inicia sesión y completa tus datos de cliente para efectuar la compra y consultar su boleta en tu historial.</p>
                   <Link to="/login?volver=%2Fcarrito%3Fpaso%3Dentrega" className="btn btn-dark compra-continuar mb-3">Iniciar sesión</Link>
-                  <button type="button" className="btn btn-outline-dark compra-continuar" onClick={() => cambiarPaso('entrega')}>Continuar como invitado</button>
+                  <Link to="/registro?volver=%2Fcarrito%3Fpaso%3Dentrega" className="btn btn-outline-dark compra-continuar">Crear cuenta</Link>
                 </>}
               </section>
             </div>
