@@ -91,13 +91,13 @@ export async function cargarContratosArriendo() {
   }
 }
 
-export async function registrarArriendo({ idMaquina, fechaInicio, diasArriendo, telefono, direccion, region, comuna }) {
+export async function registrarArriendo({ idMaquina, fechaInicio, diasArriendo, direccion, region, comuna }) {
   const sesion = obtenerSesionActiva();
   if (!sesion) return { ok: false, error: 'Inicia sesión para arrendar maquinaria.' };
   try {
     const { data } = await clienteApi.http.post('/arriendos/contratos', {
       idMaquina, fechaInicio, fechaTermino: calcularFechaTermino(fechaInicio, diasArriendo),
-      telefono: telefono.trim(), direccion: direccion.trim(), region, comuna,
+      direccion: direccion.trim(), region, comuna,
     });
     if (sesion !== obtenerSesionActiva()) return { ok: false, error: 'La sesión cambió. Consulta el contrato en tu cuenta.' };
     const contrato = adaptarContrato(data);

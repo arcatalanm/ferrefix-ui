@@ -14,9 +14,9 @@ export function crearAuthApi(cliente) {
       const { data } = await http.get('auth/me', { signal });
       return data;
     },
-    async actualizarPerfil({ nombre, segNombre, apellidoPaterno, apellidoMaterno, rut, telefono, direccion, region, comuna }) {
+    async actualizarPerfil({ nombre, segNombre, apellidoPaterno, apellidoMaterno, rut, telefono }) {
 
-      const { data } = await http.put('auth/me', { nombre, segNombre, apellidoPaterno, apellidoMaterno, rut, telefono, direccion, region, comuna });
+      const { data } = await http.put('auth/me', { nombre, segNombre, apellidoPaterno, apellidoMaterno, rut, telefono });
       return data;
     },
   };

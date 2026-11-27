@@ -1,5 +1,4 @@
 import { validadores } from '../data/validaciones';
-import { normalizarRegion, obtenerComunas } from '../data/chile';
 
 export function datosClienteCompletos(usuario) {
   if (!usuario) return false;
@@ -7,11 +6,9 @@ export function datosClienteCompletos(usuario) {
     nombre: validadores.nombrePersona('El nombre'),
     apellidoPaterno: validadores.nombrePersona('El apellido paterno'),
     rut: validadores.rut, email: validadores.email,
-    telefono: validadores.telefono, direccion: validadores.direccion,
+    telefono: validadores.telefono,
   };
-  return Object.entries(campos).every(([campo, validar]) => !validar(usuario[campo]))
-    && Boolean(usuario.region && usuario.comuna)
-    && obtenerComunas(normalizarRegion(usuario.region)).includes(usuario.comuna);
+  return Object.entries(campos).every(([campo, validar]) => !validar(usuario[campo]));
 }
 
 export const rutaCompletarDatos = volver => `/cuenta?tab=datos&completar=1&volver=${encodeURIComponent(volver)}`;

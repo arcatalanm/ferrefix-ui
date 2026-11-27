@@ -42,3 +42,11 @@ test-results/
 Thumbs.db
 Desktop.ini
 
+# Material de despliegue y trabajo local
+.aws/
+.respaldo-local/
+aws-generated/
+respaldo-aws/
+*.ps1
+/user-data.sh
+

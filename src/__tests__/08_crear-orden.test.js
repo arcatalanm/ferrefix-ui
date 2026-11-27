@@ -13,8 +13,10 @@ vi.mock('../data/auth', () => ({
   obtenerSesionActiva: () => datos.sesion,
   EVENTO_SESION_ACTUALIZADA: 'sesion-prueba',
 }));
+vi.mock('../data/productos', () => ({ cargarProductos: vi.fn().mockResolvedValue(true) }));
 
 import { crearOrden, obtenerOrdenes } from '../data/ordenes.js';
+import { cargarProductos } from '../data/productos';
 
 const ordenBackend = {
   idOrden: 'ORD-BACK-1',
@@ -43,6 +45,7 @@ describe('Órdenes — crearOrden', () => {
     expect(resultado.orden.idOrden).toBe('ORD-BACK-1');
     expect(resultado.orden.fecha).toBeTruthy();
     expect(obtenerOrdenes()[0].idOrden).toBe('ORD-BACK-1');
+    expect(cargarProductos).toHaveBeenCalledTimes(1);
     expect(datos.http.post).toHaveBeenCalledWith(
       '/ordenes/pedidos',
       expect.objectContaining({ cliente: { nombre: 'Cliente Boleta' } }),
@@ -59,5 +62,17 @@ describe('Órdenes — crearOrden', () => {
 
     expect(resultado.ok).toBe(false);
     expect(resultado.error).toContain('Ya existe un pedido');
+  });
+
+  test('crearOrden: identifica los campos rechazados en una respuesta 400', async () => {
+    datos.http.post.mockRejectedValue({ response: { status: 400, data: {
+      detail: 'Revisa los campos enviados.',
+      errores: { metodoPago: 'Selecciona un método válido.', 'cliente.direccion': 'La dirección es obligatoria.' },
+    } } });
+    const resultado = await crearOrden({});
+    expect(resultado.ok).toBe(false);
+    expect(resultado.error).toContain('Método de pago: Selecciona un método válido.');
+    expect(resultado.error).toContain('Dirección de entrega: La dirección es obligatoria.');
+    expect(resultado.errores['cliente.direccion']).toBe('La dirección es obligatoria.');
   });
 });

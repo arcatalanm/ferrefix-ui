@@ -27,8 +27,8 @@ export const useEstadoCatalogo = () => useSyncExternalStore(suscribir, () => est
 export const obtenerProductos = () => productos;
 export const obtenerProductoPorId = id => productos.find(p => String(p.idProducto) === String(id)) || null;
 
-export function cargarProductos() {
-  if (pendiente) return pendiente;
+export function cargarProductos({ forzar = false } = {}) {
+  if (pendiente) return forzar ? pendiente.then(() => cargarProductos()) : pendiente;
   const actual = revision;
   estado = { cargando: true, error: '' };
   notificar();

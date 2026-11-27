@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import BoletaCompra from '../components/BoletaCompra';
 import { obtenerOrden } from '../data/ordenes';
 import { useSesion } from '../data/auth';
+import { cargarProductos } from '../data/productos';
 
 const MENSAJES = {
   'Pago rechazado': {
@@ -48,6 +49,7 @@ export default function PagoResultado() {
     let activo = true;
     obtenerOrden(pedido).then((r) => {
       if (activo) setCarga({ cargando: false, orden: r.ok ? r.orden : null });
+      if (activo && r.ok && r.orden.estado === 'Pagado') cargarProductos({ forzar: true });
     });
     return () => { activo = false; };
   }, [pedido, sesion, intento]);

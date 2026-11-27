@@ -2,8 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import ProgresoCompra from '../components/ProgresoCompra';
 import ResumenCompra from '../components/ResumenCompra';
 import SelectorCantidad from '../components/SelectorCantidad';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { datosClienteCompletos, rutaCompletarDatos } from '../utils/datosCliente';
+import { Link, useLocation } from 'react-router-dom';
 import {
   obtenerCarrito,
   actualizarCantidad,
@@ -15,6 +14,7 @@ import {
 } from '../data/carrito';
 import { useSesion, obtenerSesionActiva, EVENTO_SESION_ACTUALIZADA } from '../data/auth';
 import { nombreCompleto } from '../utils/usuario';
+import { crearUuid } from '../utils/uuid';
 
 import { crearOrden, iniciarPagoWebpay, enviarAWebpay } from '../data/ordenes';
 import BoletaCompra from '../components/BoletaCompra';
@@ -23,18 +23,12 @@ import { unidadVenta, cantidadPresentaciones } from '../utils/presentacionProduc
 import { REGIONES_CHILE, normalizarRegion, obtenerComunas } from '../data/chile';
 import {
   validadores,
-  validarFormulario,
-  formatearRut,
-  formatearTelefono
+  validarFormulario
 } from '../data/validaciones';
 
 
 
 const REGLAS_VALIDACION = {
-  nombre: validadores.nombre,
-  rut: validadores.rut,
-  email: validadores.email,
-  telefono: validadores.telefono,
   direccion: validadores.direccion,
   region: validadores.requerido('La región'),
   comuna: validadores.requerido('La comuna')
@@ -48,25 +42,19 @@ function Carrito() {
   const sesion = useSesion();
   const estadoCarrito = useEstadoCarrito();
   const [guardando, setGuardando] = useState(false);
-  const idSolicitud = useRef(crypto.randomUUID());
+  const idSolicitud = useRef(null);
+  if (idSolicitud.current === null) idSolicitud.current = crearUuid();
 
   const location = useLocation();
-  const navigate = useNavigate();
-  const [pasoActual, setPasoActual] = useState(() => datosClienteCompletos(sesion) && new URLSearchParams(location.search).get('paso') === 'entrega' ? 'entrega' : 'carrito');
+  const [pasoActual, setPasoActual] = useState(() => sesion && new URLSearchParams(location.search).get('paso') === 'entrega' ? 'entrega' : 'carrito');
   const [ordenCreada, setOrdenCreada] = useState(null);
   const [alertaStock, setAlertaStock] = useState(null);
 
-  const regionInicial = sesion?.region ? normalizarRegion(sesion.region) : '';
-  const [regionSeleccionada, setRegionSeleccionada] = useState(regionInicial);
+  const [regionSeleccionada, setRegionSeleccionada] = useState('');
   const [formCliente, setFormCliente] = useState({
-    nombre: nombreCompleto(sesion),
-    rut: sesion?.rut || '',
-    email: sesion ? sesion.email : '',
-    telefono: sesion?.telefono || '',
-    direccion: sesion?.direccion || '',
-    region: regionInicial,
-    comuna: sesion?.comuna || '',
-    indicaciones: '',
+    direccion: '',
+    region: '',
+    comuna: '',
     metodoEntrega: 'despacho',
     metodoPago: 'WebPay Plus (Débito)'
   });
@@ -75,16 +63,13 @@ function Carrito() {
 
   useEffect(() => {
     const sincronizarSesion = () => {
-      const usuario = obtenerSesionActiva();
-      idSolicitud.current = crypto.randomUUID();
+      idSolicitud.current = crearUuid();
       setOrdenCreada(null);
       setPasoActual('carrito');
-      const region = usuario?.region ? normalizarRegion(usuario.region) : '';
-      setRegionSeleccionada(region);
+      setRegionSeleccionada('');
       setFormCliente({
-        nombre: nombreCompleto(usuario), rut: usuario?.rut || '', email: usuario?.email || '',
-        telefono: usuario?.telefono || '', direccion: usuario?.direccion || '', region,
-        comuna: usuario?.comuna || '', indicaciones: '', metodoEntrega: 'despacho', metodoPago: 'WebPay Plus (Débito)',
+        direccion: '', region: '',
+        comuna: '', metodoEntrega: 'despacho', metodoPago: 'WebPay Plus (Débito)',
       });
       setErrores({});
       setTouched({});
@@ -154,17 +139,13 @@ function Carrito() {
     const regionNorm = nuevaRegion ? normalizarRegion(nuevaRegion) : '';
     setRegionSeleccionada(regionNorm);
     const comuna = '';
-    setFormCliente((prev) => ({ ...prev, region: nuevaRegion, comuna }));
+    setFormCliente((prev) => ({ ...prev, region: regionNorm, comuna }));
     setErrores((prev) => ({ ...prev, comuna: '' }));
   };
 
   const cambiarPaso = paso => {
     if (paso === 'entrega' || paso === 'pago') {
       if (!obtenerSesionActiva()) { setPasoActual('sesion'); return; }
-      if (!datosClienteCompletos(obtenerSesionActiva())) {
-        navigate(rutaCompletarDatos('/carrito?paso=entrega'));
-        return;
-      }
     }
     setPasoActual(paso);
     setAlertaStock(null);
@@ -173,6 +154,9 @@ function Carrito() {
 
   const validarEntrega = () => {
     const nuevosErrores = validarFormulario(REGLAS_VALIDACION, formCliente);
+    if (formCliente.comuna && !obtenerComunas(formCliente.region).includes(formCliente.comuna)) {
+      nuevosErrores.comuna = 'Selecciona una comuna de la región elegida.';
+    }
     setErrores(nuevosErrores);
     setTouched(Object.fromEntries(Object.keys(REGLAS_VALIDACION).map(campo => [campo, true])));
     return Object.keys(nuevosErrores).length === 0;
@@ -186,7 +170,7 @@ function Carrito() {
   const handleProcesarCompra = async (e) => {
     e.preventDefault();
 
-    if (!datosClienteCompletos(obtenerSesionActiva())) { cambiarPaso('entrega'); return; }
+    if (!obtenerSesionActiva()) { cambiarPaso('entrega'); return; }
 
     if (items.length === 0 || guardando || estadoCarrito.cargando) return;
 
@@ -195,12 +179,12 @@ function Carrito() {
     setAlertaStock(null);
     setGuardando(true);
     const sesionActual = obtenerSesionActiva();
-    const { nombre, rut, email, telefono, direccion, region, comuna, metodoEntrega, metodoPago, indicaciones } = formCliente;
+    const { direccion, region, comuna, metodoEntrega, metodoPago } = formCliente;
     const resultado = await crearOrden({
       idSolicitud: idSolicitud.current,
-      cliente: { nombre, rut, email, telefono, direccion, region, comuna },
+      cliente: { direccion, region, comuna },
       items: items.map(({ idProducto, cantidad }) => ({ idProducto, cantidad })),
-      metodoEntrega, metodoPago, indicaciones,
+      metodoEntrega, metodoPago, indicaciones: '',
     });
     if (sesionActual !== obtenerSesionActiva()) { setGuardando(false); return; }
     if (!resultado.ok) {
@@ -216,7 +200,7 @@ function Carrito() {
       const pago = await iniciarPagoWebpay(resultado.orden.idOrden);
       if (sesionActual !== obtenerSesionActiva()) { setGuardando(false); return; }
       if (!pago.ok) {
-        if (pago.estado === 409) idSolicitud.current = crypto.randomUUID();
+        if (pago.estado === 409) idSolicitud.current = crearUuid();
         setAlertaStock(pago.error);
         setGuardando(false);
         return;
@@ -229,7 +213,7 @@ function Carrito() {
     setGuardando(false);
     setOrdenCreada(resultado.orden);
     setPasoActual('exito');
-    idSolicitud.current = crypto.randomUUID();
+    idSolicitud.current = crearUuid();
     window.scrollTo(0, 0);
   };
 
@@ -347,7 +331,7 @@ function Carrito() {
                   <p>Estás comprando como <strong>{nombreCompleto(sesion)}</strong>.</p>
                   <button type="button" className="btn btn-dark compra-continuar" onClick={() => cambiarPaso('entrega')}>Continuar a entrega</button>
                 </> : <>
-                  <p className="marca-parrafo">Inicia sesión y completa tus datos de cliente para efectuar la compra y consultar su boleta en tu historial.</p>
+                  <p className="marca-parrafo">Inicia sesión para elegir dónde recibir tu compra y continuar al pago.</p>
                   <Link to="/login?volver=%2Fcarrito%3Fpaso%3Dentrega" className="btn btn-dark compra-continuar mb-3">Iniciar sesión</Link>
                   <Link to="/registro?volver=%2Fcarrito%3Fpaso%3Dentrega" className="btn btn-outline-dark compra-continuar">Crear cuenta</Link>
                 </>}
@@ -362,142 +346,44 @@ function Carrito() {
             <div className="col-12 col-lg-8">
               <div className="compra-formulario">
                 <h1 className="marca-titulo marca-tam-2 mb-2">{pasoActual === 'entrega' ? 'Datos de entrega' : 'Método de pago'}</h1>
-                <p className="marca-nota mb-4">{pasoActual === 'entrega' ? 'Completa tus datos y la dirección donde recibirás tu compra.' : 'Selecciona cómo quieres pagar y revisa tu pedido.'}</p>
+                <p className="marca-nota mb-4">{pasoActual === 'entrega' ? 'Elige la dirección, región y comuna donde recibirás tu compra.' : 'Selecciona cómo quieres pagar y revisa tu pedido.'}</p>
                 <form id="compra-formulario" onSubmit={pasoActual === 'entrega' ? handleContinuarEntrega : handleProcesarCompra} noValidate>
                   <div hidden={pasoActual !== 'entrega'}>
-                  <h3 className="checkout-section-title marca-titulo marca-tam-6 mb-3">
-                    1. Información del Cliente
-                  </h3>
-
-                  <div className="row g-3 mb-4">
-                    <div className="col-12 col-md-6">
-                      <label className="form-label marca-label">Nombre y Apellido *</label>
-                      <input
-                        type="text"
-                        className={claseCampo('nombre')}
-                        placeholder="Ej: Pedro González"
-                        value={formCliente.nombre}
-                        onChange={(e) => handleChange('nombre', e.target.value)}
-                        onBlur={() => handleBlur('nombre')}
-                        required
-                      />
-                      {errores.nombre && <div className="invalid-feedback">{errores.nombre}</div>}
-                    </div>
-                    <div className="col-12 col-md-6">
-                      <label className="form-label marca-label">RUT *</label>
-                      <input
-                        type="text"
-                        className={claseCampo('rut')}
-                        placeholder="Ej: 12.345.678-9"
-                        value={formCliente.rut}
-                        onChange={(e) => handleChange('rut', formatearRut(e.target.value))}
-                        onBlur={() => handleBlur('rut')}
-                        maxLength={12}
-                        required
-                      />
-                      {errores.rut && <div className="invalid-feedback">{errores.rut}</div>}
-                    </div>
-                    <div className="col-12 col-md-6">
-                      <label className="form-label marca-label">Correo Electrónico *</label>
-                      <input
-                        type="email"
-                        className={claseCampo('email')}
-                        placeholder="ejemplo@correo.cl"
-                        value={formCliente.email}
-                        onChange={(e) => handleChange('email', e.target.value)}
-                        onBlur={() => handleBlur('email')}
-                        required
-                      />
-                      {errores.email && <div className="invalid-feedback">{errores.email}</div>}
-                    </div>
-                    <div className="col-12 col-md-6">
-                      <label className="form-label marca-label">Teléfono de Contacto *</label>
-                      <input
-                        type="tel"
-                        className={claseCampo('telefono')}
-                        placeholder="+56 9 1234 5678"
-                        value={formCliente.telefono}
-                        onChange={(e) => handleChange('telefono', formatearTelefono(e.target.value))}
-                        onBlur={() => handleBlur('telefono')}
-                        inputMode="tel"
-                        maxLength={17}
-                        required
-                      />
-                      {errores.telefono && <div className="invalid-feedback">{errores.telefono}</div>}
-                    </div>
-                  </div>
-
-                  <h3 className="checkout-section-title marca-titulo marca-tam-6 mb-3">
-                    2. Dirección y Opciones de Entrega
-                  </h3>
-
-                  <div className="row g-3 mb-4">
-                    <div className="col-12 col-md-5">
-                      <label className="form-label marca-label">Región *</label>
-                      <select
-                        className={claseCampo('region', 'form-select form-select-sm rounded-1')}
-                        value={regionSeleccionada}
-                        onChange={(e) => handleCambiarRegion(e.target.value)}
-                        onBlur={() => handleBlur('region')}
-                        required
-                      >
-                        <option value="">Selecciona una región</option>
-                        {REGIONES_CHILE.map((r) => (
-                          <option key={r.region} value={r.region}>{r.region}</option>
-                        ))}
-                      </select>
-                      {errores.region && <div className="invalid-feedback">{errores.region}</div>}
-                    </div>
-
-                    <div className="col-12 col-md-7">
-                      <label className="form-label marca-label">
-                        Comuna (Selecciona de las disponibles) *
-                      </label>
-                      <div className="input-group input-group-sm">
-                        <span className="input-group-text bg-light"><i className="bi bi-search marca-muted"></i></span>
-                        <select
-                          className={`form-select form-select-sm rounded-end-1${errores.comuna ? ' is-invalid' : ''}`}
-                          value={formCliente.comuna}
-                          onChange={(e) => handleChange('comuna', e.target.value)}
-                          onBlur={() => handleBlur('comuna')}
-                          required
-                          disabled={!regionSeleccionada}
-                        >
-                          <option value="">Selecciona una comuna</option>
-                          {(regionSeleccionada ? obtenerComunas(regionSeleccionada) : []).map((com) => (
-                            <option key={com} value={com}>{com}</option>
-                          ))}
-                        </select>
+                    <div className="row g-3 mb-4">
+                      <div className="col-12">
+                        <label htmlFor="entrega-direccion" className="form-label marca-label">Dirección de entrega *</label>
+                        <input id="entrega-direccion" type="text" autoComplete="shipping street-address"
+                          className={claseCampo('direccion')} placeholder="Ej: Av. Providencia 1240, Depto 502"
+                          value={formCliente.direccion} maxLength={80} required
+                          onChange={e => handleChange('direccion', e.target.value)} onBlur={() => handleBlur('direccion')}
+                          aria-invalid={Boolean(errores.direccion)} aria-describedby={errores.direccion ? 'entrega-direccion-error' : undefined} />
+                        {errores.direccion && <div id="entrega-direccion-error" className="invalid-feedback">{errores.direccion}</div>}
                       </div>
-                      {errores.comuna && <div className="invalid-feedback d-block">{errores.comuna}</div>}
+                      <div className="col-12 col-md-6">
+                        <label htmlFor="entrega-region" className="form-label marca-label">Región *</label>
+                        <select id="entrega-region" autoComplete="shipping address-level1"
+                          className={claseCampo('region', 'form-select form-select-sm rounded-1')}
+                          value={regionSeleccionada} required onChange={e => handleCambiarRegion(e.target.value)}
+                          onBlur={() => handleBlur('region')} aria-invalid={Boolean(errores.region)}
+                          aria-describedby={errores.region ? 'entrega-region-error' : undefined}>
+                          <option value="">Selecciona una región</option>
+                          {REGIONES_CHILE.map(r => <option key={r.region} value={r.region}>{r.region}</option>)}
+                        </select>
+                        {errores.region && <div id="entrega-region-error" className="invalid-feedback">{errores.region}</div>}
+                      </div>
+                      <div className="col-12 col-md-6">
+                        <label htmlFor="entrega-comuna" className="form-label marca-label">Comuna *</label>
+                        <select id="entrega-comuna" autoComplete="shipping address-level2"
+                          className={claseCampo('comuna', 'form-select form-select-sm rounded-1')}
+                          value={formCliente.comuna} required disabled={!regionSeleccionada}
+                          onChange={e => handleChange('comuna', e.target.value)} onBlur={() => handleBlur('comuna')}
+                          aria-invalid={Boolean(errores.comuna)} aria-describedby={errores.comuna ? 'entrega-comuna-error' : undefined}>
+                          <option value="">Selecciona una comuna</option>
+                          {(regionSeleccionada ? obtenerComunas(regionSeleccionada) : []).map(comuna => <option key={comuna} value={comuna}>{comuna}</option>)}
+                        </select>
+                        {errores.comuna && <div id="entrega-comuna-error" className="invalid-feedback">{errores.comuna}</div>}
+                      </div>
                     </div>
-
-                    <div className="col-12 col-md-8">
-                      <label className="form-label marca-label">Calle, Número y Depto *</label>
-                      <input
-                        type="text"
-                        className={claseCampo('direccion')}
-                        placeholder="Ej: Av. Providencia 1240, Depto 502"
-                        value={formCliente.direccion}
-                        onChange={(e) => handleChange('direccion', e.target.value)}
-                        onBlur={() => handleBlur('direccion')}
-                        required
-                      />
-                      {errores.direccion && <div className="invalid-feedback">{errores.direccion}</div>}
-                    </div>
-
-                    <div className="col-12 col-md-4">
-                      <label className="form-label marca-label">Indicaciones de Entrega (Opcional)</label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm rounded-1"
-                        placeholder="Ej: Dejar con conserje"
-                        value={formCliente.indicaciones}
-                        onChange={(e) => setFormCliente({ ...formCliente, indicaciones: e.target.value })}
-                      />
-                    </div>
-                  </div>
-
                   </div>
                   <div hidden={pasoActual !== 'pago'}>
                   <div className="mb-4">

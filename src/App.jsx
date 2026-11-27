@@ -38,7 +38,18 @@ export default function App() {
   const location = useLocation();
   const estadoCatalogo = useEstadoCatalogo();
   const sesion = useSesion();
-  useEffect(() => { cargarProductos(); }, []);
+  useEffect(() => {
+    const actualizar = () => { if (document.visibilityState !== 'hidden') cargarProductos(); };
+    actualizar();
+    const intervalo = window.setInterval(actualizar, 30000);
+    window.addEventListener('focus', actualizar);
+    document.addEventListener('visibilitychange', actualizar);
+    return () => {
+      window.clearInterval(intervalo);
+      window.removeEventListener('focus', actualizar);
+      document.removeEventListener('visibilitychange', actualizar);
+    };
+  }, [location.pathname]);
   useEffect(() => {
     cargarPublicidades();
     const actualizar = () => { if (document.visibilityState !== 'hidden') cargarPublicidades(); };

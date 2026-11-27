@@ -3,6 +3,7 @@ import { clienteApi } from '../services/api';
 import { obtenerMensajeApi } from '../services/crearClienteApi';
 import { obtenerSesionActiva, EVENTO_SESION_ACTUALIZADA } from './auth';
 import { cargarCarrito } from './carrito';
+import { cargarProductos } from './productos';
 
 export const EVENTO_ORDENES_ACTUALIZADAS = 'ferrefix:ordenes_actualizadas';
 let ordenes = [];
@@ -40,11 +41,20 @@ export async function crearOrden(datos) {
   try {
     const { data } = await clienteApi.http.post('/ordenes/pedidos', datos, { withCredentials: true });
     if (sesion !== obtenerSesionActiva()) return { ok: false, error: 'La sesión cambió. Consulta tus pedidos antes de volver a confirmar.' };
-    await Promise.all([cargarOrdenes(), cargarCarrito()]);
+    await Promise.all([cargarOrdenes(), cargarCarrito(), cargarProductos({ forzar: true })]);
     if (sesion !== obtenerSesionActiva()) return { ok: false, error: 'La sesión cambió.' };
     return { ok: true, orden: adaptar(data) };
   } catch (error) {
-    return { ok: false, error: obtenerMensajeApi(error), errores: error.response?.data?.errores || {} };
+    const errores = error.response?.data?.errores || {};
+    const etiquetas = {
+      'cliente.nombre': 'Nombre', 'cliente.rut': 'RUT', 'cliente.email': 'Correo', 'cliente.telefono': 'Teléfono',
+      'cliente.direccion': 'Dirección de entrega', 'cliente.region': 'Región', 'cliente.comuna': 'Comuna',
+      metodoPago: 'Método de pago', metodoEntrega: 'Método de entrega', items: 'Productos', indicaciones: 'Indicaciones',
+    };
+    const detalles = Object.entries(errores)
+      .filter(([, mensaje]) => typeof mensaje === 'string' && mensaje)
+      .map(([campo, mensaje]) => `${etiquetas[campo] || 'Pedido'}: ${mensaje}`).join(' ');
+    return { ok: false, error: detalles || obtenerMensajeApi(error), errores };
   }
 }
 

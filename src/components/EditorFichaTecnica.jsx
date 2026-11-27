@@ -1,4 +1,5 @@
 import { MAX_DETALLES_TECNICOS } from '../utils/fichaTecnica';
+import { crearUuid } from '../utils/uuid';
 
 export default function EditorFichaTecnica({ filas, onChange, errores, disabled }) {
   const actualizar = (id, campo, valor) => onChange(filas.map(fila => fila.id === id ? { ...fila, [campo]: valor } : fila));
@@ -38,7 +39,7 @@ export default function EditorFichaTecnica({ filas, onChange, errores, disabled 
       <div className="d-flex flex-wrap align-items-center gap-3 mt-3">
         <button type="button" className="btn btn-sm btn-outline-dark rounded-1"
           disabled={filas.length >= MAX_DETALLES_TECNICOS}
-          onClick={() => onChange([...filas, { id: crypto.randomUUID(), atributo: '', valor: '' }])}>
+          onClick={() => onChange([...filas, { id: crearUuid(), atributo: '', valor: '' }])}>
           <i className="bi bi-plus-lg me-2" aria-hidden="true" />Agregar detalle técnico
         </button>
         <span className="marca-nota">{filas.length} de {MAX_DETALLES_TECNICOS} detalles</span>

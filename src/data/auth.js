@@ -71,12 +71,11 @@ async function autenticar(operacion) {
 export const iniciarSesion = (identificador, password) =>
   autenticar(() => authApi.iniciarSesion(identificador.trim(), password));
 
-export const registrarUsuario = ({ nombre, segNombre = '', apellidoPaterno, apellidoMaterno = '', email, password, rut, telefono = '',
-  direccion = '', region = '', comuna = '' }) =>
+export const registrarUsuario = ({ nombre, segNombre = '', apellidoPaterno, apellidoMaterno = '', email, password, rut, telefono = '' }) =>
   autenticar(() => authApi.registrar({
     nombre: nombre.trim(), email: email.trim().toLowerCase(), password,
     segNombre: segNombre.trim(), apellidoPaterno: apellidoPaterno.trim(), apellidoMaterno: apellidoMaterno.trim(),
-    rut, telefono, direccion, region, comuna,
+    rut, telefono,
   }));
 
 export async function refrescarPerfil() {

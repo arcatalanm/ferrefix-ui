@@ -9,7 +9,8 @@ const nuevaPublicidad = orden => ({ titulo: '', subtitulo: '', enlace: '/catalog
   tamanoTitulo: 60, tamanoSubtitulo: 24, activo: false, orden });
 
 function EditorBanner({ publicidad, orden, guardando, onGuardar }) {
-  const [form, setForm] = useState(() => publicidad || nuevaPublicidad(orden));
+  const [form, setForm] = useState(() => ({ ...nuevaPublicidad(orden), ...publicidad,
+    subtitulo: publicidad?.subtitulo ?? '', enlace: publicidad?.enlace ?? '/catalogo' }));
   const campo = (nombre, valor) => setForm(actual => ({ ...actual, [nombre]: valor }));
   return <section className="admin-box generador-panel" aria-labelledby="banner-editor-titulo">
     <div className="generador-head">

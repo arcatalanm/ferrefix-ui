@@ -3,7 +3,6 @@ import { Link, useSearchParams } from "react-router-dom";
 import { obtenerSesionActiva, actualizarDatosUsuario, refrescarPerfil, EVENTO_SESION_ACTUALIZADA } from "../data/auth";
 import { obtenerOrdenes, EVENTO_ORDENES_ACTUALIZADAS, cargarOrdenes, useEstadoOrdenes } from "../data/ordenes";
 import { obtenerContratosArriendo, EVENTO_MAQUINARIAS_ACTUALIZADAS, useEstadoArriendos, cargarContratosArriendo } from "../data/maquinarias";
-import { REGIONES_CHILE, normalizarRegion, obtenerComunas } from "../data/chile";
 import { validadores, formatearRut, formatearTelefono } from "../data/validaciones";
 import { mostrarToast } from "../components/ToastNotificacion";
 import { nombreCompleto } from "../utils/usuario";
@@ -29,10 +28,7 @@ export default function CuentaCliente() {
     apellidoMaterno: "",
     rut: "",
     email: "",
-    telefono: "",
-    direccion: "",
-    region: "",
-    comuna: ""
+    telefono: ""
   });
   const [errores, setErrores] = useState({});
 
@@ -48,10 +44,7 @@ export default function CuentaCliente() {
           apellidoMaterno: s.apellidoMaterno || "",
           rut: s.rut || "",
           email: s.email || "",
-          telefono: s.telefono || "",
-          direccion: s.direccion || "",
-          region: s.region ? normalizarRegion(s.region) : "",
-          comuna: s.comuna || ""
+          telefono: s.telefono || ""
         });
       }
     };
@@ -119,10 +112,6 @@ export default function CuentaCliente() {
     if (errRut) errs.rut = errRut;
     const errTel = validadores.telefono(formDatos.telefono);
     if (errTel) errs.telefono = errTel;
-    const errDireccion = validadores.direccion(formDatos.direccion);
-    if (errDireccion) errs.direccion = errDireccion;
-    if (!formDatos.region) errs.region = 'Selecciona una región.';
-    if (!formDatos.comuna || !obtenerComunas(formDatos.region).includes(formDatos.comuna)) errs.comuna = 'Selecciona una comuna.';
 
     setErrores(errs);
     if (Object.keys(errs).length > 0) return;
@@ -135,7 +124,7 @@ export default function CuentaCliente() {
       setEditando(false);
       mostrarToast({
         titulo: "¡Datos Actualizados!",
-        mensaje: "Tus datos de despacho han sido guardados con éxito para futuras compras.",
+        mensaje: "Tus datos personales han sido actualizados.",
         tipo: "success"
       });
     }
@@ -151,7 +140,7 @@ export default function CuentaCliente() {
                 <i className="bi bi-shield-lock text-warning display-4 mb-3 d-block"></i>
                 <h1 className="marca-titulo h3 mb-2">Acceso a Mi Cuenta Ferrefix</h1>
                 <p className="text-secondary mb-4">
-                  Inicia sesión con tu cuenta de cliente para revisar tu historial de compras, contratos de maquinaria y gestionar tus datos de despacho automático.
+                  Inicia sesión con tu cuenta de cliente para revisar tu historial de compras, contratos de maquinaria y gestionar tus datos personales.
                 </p>
                 <div className="d-flex gap-2 justify-content-center">
                   <Link to="/login?volver=/cuenta" className="btn btn-ambar px-4 py-2 rounded-1 fw-bold">
@@ -187,7 +176,7 @@ export default function CuentaCliente() {
                 Bienvenido/a, {sesion.nombre}
               </h1>
               <p className="brand-hero-text mb-0">
-                Gestiona tus datos de despacho automático para checkout rápido, revisa tus pedidos y supervisa tus equipos arrendados.
+                Gestiona tus datos personales, revisa tus pedidos y supervisa tus equipos arrendados. Elige la dirección de entrega al realizar cada compra o arriendo.
               </p>
             </div>
           </div>
@@ -200,7 +189,7 @@ export default function CuentaCliente() {
             onClick={() => cambiarTab("datos")}
           >
             <i className="bi bi-person-vcard me-2"></i>
-            Mis Datos y Despacho
+            Mis Datos
           </button>
           <button
             type="button"
@@ -221,7 +210,7 @@ export default function CuentaCliente() {
         </div>
 
         {searchParams.get('completar') === '1' && <div className="alert alert-warning" role="status">
-          <p className="mb-2">Completa y guarda tus datos de cliente antes de comprar o arrendar: nombre, apellido paterno, RUT, teléfono y dirección con región y comuna.</p>
+          <p className="mb-2">Completa tus datos personales: nombre, apellido paterno, RUT y teléfono. La dirección de entrega se indica en cada compra o arriendo.</p>
           {datosClienteCompletos(sesion) && <Link className="btn btn-dark btn-sm" to={searchParams.get('volver')?.startsWith('/') && !searchParams.get('volver').startsWith('//') ? searchParams.get('volver') : '/catalogo'}>Volver y continuar</Link>}
         </div>}
 
@@ -229,7 +218,7 @@ export default function CuentaCliente() {
           <div className="col-12 col-lg-8">
             <section className="info-card shadow-sm p-4 p-md-5">
               <div className="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom gap-2">
-                <div><h2 className="info-section-title mb-1">Ficha de Despacho del Cliente</h2><p className="text-muted small mb-0">Guarda tus datos para comprar y arrendar maquinaria.</p></div>
+                <div><h2 className="info-section-title mb-1">Datos del Cliente</h2><p className="text-muted small mb-0">Mantén tus datos personales y de contacto actualizados.</p></div>
                 {!editando && <button type="button" className="btn btn-outline-dark btn-sm" onClick={() => setEditando(true)}>Modificar</button>}
               </div>
               {editando ? <form onSubmit={handleGuardarDatos} noValidate>
@@ -238,39 +227,23 @@ export default function CuentaCliente() {
                     ['nombre', 'Primer nombre', true], ['segNombre', 'Segundo nombre', false],
                     ['apellidoPaterno', 'Apellido paterno', true], ['apellidoMaterno', 'Apellido materno', false],
                     ['rut', 'RUN / RUT', true], ['telefono', 'Teléfono de contacto', true],
-                    ['direccion', 'Dirección de entrega', true],
-                  ].map(([campo, etiqueta, obligatorio]) => <div className={campo === 'direccion' ? 'col-12' : 'col-12 col-md-6'} key={campo}>
+                  ].map(([campo, etiqueta, obligatorio]) => <div className="col-12 col-md-6" key={campo}>
                     <label htmlFor={`cuenta-${campo}`} className="form-label small fw-semibold">{etiqueta}{obligatorio ? ' *' : ' (opcional)'}</label>
                     <input id={`cuenta-${campo}`} type={campo === 'telefono' ? 'tel' : 'text'} required={obligatorio}
                       className={`form-control form-control-sm rounded-1 ${errores[campo] ? 'is-invalid' : ''}`}
-                      value={formDatos[campo]} maxLength={campo === 'rut' ? 12 : campo === 'telefono' ? 20 : campo === 'direccion' ? 80 : 120}
+                      value={formDatos[campo]} maxLength={campo === 'rut' ? 12 : campo === 'telefono' ? 20 : 120}
                       onChange={e => setFormDatos(prev => ({ ...prev, [campo]: campo === 'rut' ? formatearRut(e.target.value) : campo === 'telefono' ? formatearTelefono(e.target.value) : e.target.value }))}
                       aria-invalid={Boolean(errores[campo])} aria-describedby={errores[campo] ? `error-${campo}` : undefined} />
                     {errores[campo] && <div id={`error-${campo}`} className="invalid-feedback">{errores[campo]}</div>}
                   </div>)}
                   <div className="col-12"><label htmlFor="cuenta-email" className="form-label small fw-semibold">Correo electrónico</label><input id="cuenta-email" type="email" className="form-control form-control-sm" value={formDatos.email} disabled /></div>
-                  <div className="col-12 col-md-6">
-                    <label htmlFor="cuenta-region" className="form-label small fw-semibold">Región de despacho *</label>
-                    <select id="cuenta-region" required className={`form-select form-select-sm ${errores.region ? 'is-invalid' : ''}`} value={formDatos.region}
-                      onChange={e => setFormDatos(prev => ({ ...prev, region: e.target.value, comuna: '' }))}>
-                      <option value="">Selecciona una región</option>{REGIONES_CHILE.map(r => <option key={r.region} value={r.region}>{r.region}</option>)}
-                    </select>{errores.region && <div className="invalid-feedback">{errores.region}</div>}
-                  </div>
-                  <div className="col-12 col-md-6">
-                    <label htmlFor="cuenta-comuna" className="form-label small fw-semibold">Comuna de despacho *</label>
-                    <select id="cuenta-comuna" required disabled={!formDatos.region} className={`form-select form-select-sm ${errores.comuna ? 'is-invalid' : ''}`} value={formDatos.comuna}
-                      onChange={e => setFormDatos(prev => ({ ...prev, comuna: e.target.value }))}>
-                      <option value="">Selecciona una comuna</option>{obtenerComunas(formDatos.region).map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>{errores.comuna && <div className="invalid-feedback">{errores.comuna}</div>}
-                  </div>
                   <div className="col-12 pt-3 border-top d-flex justify-content-end gap-2">
                     <button type="button" className="btn btn-outline-secondary btn-sm" disabled={guardando} onClick={() => setEditando(false)}>Cancelar</button>
                     <button type="submit" className="btn btn-ambar btn-sm" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar datos'}</button>
                   </div>
                 </div>
               </form> : <dl className="row mb-0">
-                {[['Nombre', nombreCompleto(sesion)], ['RUT', sesion.rut], ['Correo', sesion.email], ['Teléfono', sesion.telefono],
-                  ['Dirección', sesion.direccion], ['Región', sesion.region], ['Comuna', sesion.comuna]].map(([etiqueta, valor]) => <div className="col-12 col-sm-6 mb-3" key={etiqueta}><dt className="small text-muted">{etiqueta}</dt><dd>{valor || 'Pendiente de completar'}</dd></div>)}
+                {[['Nombre', nombreCompleto(sesion)], ['RUT', sesion.rut], ['Correo', sesion.email], ['Teléfono', sesion.telefono]].map(([etiqueta, valor]) => <div className="col-12 col-sm-6 mb-3" key={etiqueta}><dt className="small text-muted">{etiqueta}</dt><dd>{valor || 'Pendiente de completar'}</dd></div>)}
               </dl>}
             </section>
           </div>

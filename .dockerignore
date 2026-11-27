@@ -1,0 +1,14 @@
+.git
+node_modules
+dist
+dist-ssr
+coverage
+.cache
+.vscode
+.idea
+.env
+.env.*
+docs
+*.log
+*.ps1
+user-data.sh

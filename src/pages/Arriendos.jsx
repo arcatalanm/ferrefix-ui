@@ -14,21 +14,14 @@ import FiltroBusqueda from '../components/FiltroBusqueda';
 import TarjetaMaquina from '../components/TarjetaMaquina';
 import { contarPor, rangoPrecios, filtrarItems, ordenarItems, leerFiltros, escribirFiltros, hayFiltrosActivos } from '../utils/filtros';
 import { obtenerSesionActiva, useSesion, EVENTO_SESION_ACTUALIZADA } from '../data/auth';
-import { nombreCompleto } from '../utils/usuario';
-import { datosClienteCompletos, rutaCompletarDatos } from '../utils/datosCliente';
 import BoletaArriendo from '../components/BoletaArriendo';
 import { REGIONES_CHILE, normalizarRegion, obtenerComunas } from '../data/chile';
 import {
   validadores,
-  validarFormulario,
-  formatearTelefono
+  validarFormulario
 } from '../data/validaciones';
 
 const REGLAS_VALIDACION = {
-  rutUsuario: validadores.rut,
-  nombreUsuario: validadores.nombre,
-  email: validadores.email,
-  telefono: validadores.telefono,
   direccion: validadores.direccion,
   region: validadores.requerido('La región'),
   comuna: validadores.requerido('La comuna'),
@@ -57,10 +50,6 @@ function Arriendos() {
 
   const [regionSeleccionada, setRegionSeleccionada] = useState('');
   const [form, setForm] = useState({
-    rutUsuario: '',
-    nombreUsuario: nombreCompleto(sesion),
-    email: sesion ? sesion.email : '',
-    telefono: '',
     direccion: '',
     region: '',
     comuna: '',
@@ -114,32 +103,18 @@ function Arriendos() {
         mensaje: 'Debes iniciar sesión con tu cuenta para arrendar maquinaria en faena.',
         tipo: 'warning'
       });
-      navigate('/login');
-      return;
-    }
-    if (!datosClienteCompletos(sesionActiva)) {
-      mostrarToast({ titulo: 'Completa tus datos de cliente', mensaje: 'Guarda tus datos personales, teléfono y dirección en Mi cuenta antes de arrendar.', tipo: 'warning' });
-      navigate(rutaCompletarDatos('/arriendos'));
+      navigate('/login?volver=' + encodeURIComponent('/arriendos?arrendar=' + encodeURIComponent(maq.idMaquina)));
       return;
     }
     setMaquinaSeleccionada(maq);
-    const regionUsuario = sesionActiva.region ? normalizarRegion(sesionActiva.region) : '';
-    const comunasDisponibles = regionUsuario ? obtenerComunas(regionUsuario) : [];
-    const comunaUsuario = (sesionActiva.comuna && comunasDisponibles.includes(sesionActiva.comuna))
-      ? sesionActiva.comuna
-      : '';
 
     setForm((prev) => ({
       ...prev,
-      rutUsuario: sesionActiva.rut || '',
-      nombreUsuario: nombreCompleto(sesionActiva),
-      email: sesionActiva.email || '',
-      telefono: sesionActiva.telefono || '',
-      direccion: sesionActiva.direccion || '',
-      region: regionUsuario,
-      comuna: comunaUsuario
+      direccion: '',
+      region: '',
+      comuna: ''
     }));
-    setRegionSeleccionada(regionUsuario);
+    setRegionSeleccionada('');
     setErrorMsg('');
     setErrores({});
     setTouched({});
@@ -147,14 +122,16 @@ function Arriendos() {
 
   // Al llegar desde la ficha técnica con "Arrendar", se abre el formulario de esa máquina
   useEffect(() => {
-    const id = location.state?.arrendar;
+    const id = location.state?.arrendar || searchParams.get('arrendar');
     if (!id) return;
     const maq = maquinarias.find((m) => m.idMaquina === id);
     if (!maq) return;
-    navigate(location.pathname + location.search, { replace: true, state: null });
+    const cleaned = new URLSearchParams(searchParams);
+    cleaned.delete('arrendar');
+    navigate({ pathname: location.pathname, search: cleaned.toString() }, { replace: true, state: null });
     queueMicrotask(() => abrirModalArriendo(maq));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maquinarias, location.state]);
+  }, [maquinarias, location.state, location.search, sesion]);
 
   const cerrarModal = () => {
     if (guardando) return;
@@ -190,13 +167,14 @@ function Arriendos() {
   const handleConfirmarArriendo = async (e) => {
     e.preventDefault();
     if (guardando) return;
-    if (!datosClienteCompletos(obtenerSesionActiva())) {
-      navigate(obtenerSesionActiva() ? rutaCompletarDatos('/arriendos') : '/login?volver=/arriendos');
+    if (!obtenerSesionActiva()) {
+      navigate('/login?volver=' + encodeURIComponent('/arriendos?arrendar=' + encodeURIComponent(maquinaSeleccionada.idMaquina)));
       return;
     }
     setErrorMsg('');
 
     const nuevosErrores = validarFormulario(REGLAS_VALIDACION, form);
+    if (form.comuna && !obtenerComunas(form.region).includes(form.comuna)) nuevosErrores.comuna = 'Selecciona una comuna de la región elegida.';
     setErrores(nuevosErrores);
     setTouched(
       Object.keys(REGLAS_VALIDACION).reduce((acc, campo) => ({ ...acc, [campo]: true }), {})
@@ -210,7 +188,6 @@ function Arriendos() {
     setGuardando(true);
     const res = await registrarArriendo({
       idMaquina: maquinaSeleccionada.idMaquina,
-      telefono: form.telefono,
       direccion: form.direccion,
       region: regionSeleccionada,
       comuna: form.comuna,
@@ -243,15 +220,6 @@ function Arriendos() {
           </ol>
         </nav>
 
-        <div className="brand-hero rounded-1 p-4 p-md-5 mb-5">
-          <h1 className="brand-hero-title mb-3">
-            Arriendo de Maquinaria Profesional en Santiago
-          </h1>
-          <p className="brand-hero-text mb-0">
-            Equipos de alto rendimiento listos para operar en faena sin requerir inversión en compras de capital. Registro y verificación de arriendo por <strong>RUN de cliente</strong> con entrega garantizada y servicio técnico en obra.
-          </p>
-        </div>
-
         <div id="catalogo-maquinas" className="mb-5">
           {estadoArriendos.errorMaquinas && <div className="alert alert-danger" role="alert">
             {estadoArriendos.errorMaquinas}
@@ -278,7 +246,7 @@ function Arriendos() {
               <div className="col-12 col-lg-9">
                 <div className="maq-barra d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                   <div>
-                    <h2 className="arriendos-section-title mb-0">Maquinarias disponibles</h2>
+                    <h1 className="arriendos-section-title mb-0">Maquinarias disponibles</h1>
                     <span className="arriendos-section-sub" role="status">
                       Mostrando {maquinasFiltradas.length} de {maquinarias.length} {maquinarias.length === 1 ? 'equipo' : 'equipos'}
                     </span>
@@ -348,88 +316,15 @@ function Arriendos() {
                     </div>
                   )}
 
-                  <h4 className="arriendo-modal-section-title mb-3">
-                    1. Identificación del Cliente (Validación de RUN)
-                  </h4>
-
-                  <div className="row g-3 mb-4">
-                    <div className="col-12 col-md-6">
-                      <label className="form-label arriendo-label mb-1">
-                        RUN / RUT del Usuario *
-                      </label>
-                      <input
-                        type="text"
-                        className={claseCampo('rutUsuario', 'form-control form-control-sm rounded-1 arriendo-mono')}
-                        placeholder="Ej: 12.345.678-9"
-                        value={form.rutUsuario}
-                        readOnly
-                        maxLength={12}
-                        required
-                      />
-                      {errores.rutUsuario
-                        ? <div className="invalid-feedback d-block">{errores.rutUsuario}</div>
-                        : <small className="arriendo-help-text">Requerido para la emisión del contrato</small>}
-                    </div>
-
-                    <div className="col-12 col-md-6">
-                      <label className="form-label arriendo-label mb-1">
-                        Nombre Completo del Responsable *
-                      </label>
-                      <input
-                        type="text"
-                        className={claseCampo('nombreUsuario')}
-                        placeholder="Ej: Juan Carlos Soto"
-                        value={form.nombreUsuario}
-                        readOnly
-                        required
-                      />
-                      {errores.nombreUsuario && <div className="invalid-feedback">{errores.nombreUsuario}</div>}
-                    </div>
-
-                    <div className="col-12 col-md-6">
-                      <label className="form-label arriendo-label mb-1">
-                        Correo Electrónico (Gmail o Corporativo) *
-                      </label>
-                      <input
-                        type="email"
-                        className={claseCampo('email')}
-                        placeholder="ejemplo@gmail.com"
-                        value={form.email}
-                        readOnly
-                        required
-                      />
-                      {errores.email && <div className="invalid-feedback">{errores.email}</div>}
-                    </div>
-
-                    <div className="col-12 col-md-6">
-                      <label className="form-label arriendo-label mb-1">
-                        Teléfono Móvil de Contacto *
-                      </label>
-                      <input
-                        type="tel"
-                        className={claseCampo('telefono')}
-                        placeholder="+56 9 9876 5432"
-                        value={form.telefono}
-                        onChange={(e) => handleChange('telefono', formatearTelefono(e.target.value))}
-                        onBlur={() => handleBlur('telefono')}
-                        inputMode="tel"
-                        maxLength={17}
-                        required
-                      />
-                      {errores.telefono && <div className="invalid-feedback">{errores.telefono}</div>}
-                    </div>
-                  </div>
-
-                  <h4 className="arriendo-modal-section-title mb-3">
-                    2. Ubicación de la Faena / Obra
-                  </h4>
+                  <h4 className="arriendo-modal-section-title mb-3">Datos de entrega de la maquinaria</h4>
+                  <p className="text-muted small">Indica la ubicación de esta faena. Tus datos personales se toman de tu cuenta.</p>
 
                   <div className="row g-3 mb-4">
                     <div className="col-12 col-md-5">
-                      <label className="form-label arriendo-label mb-1">
+                      <label htmlFor="arriendo-region" className="form-label arriendo-label mb-1">
                         Región *
                       </label>
-                      <select
+                      <select id="arriendo-region"
                         className={claseCampo('region', 'form-select form-select-sm rounded-1')}
                         value={regionSeleccionada}
                         onChange={(e) => handleCambiarRegion(e.target.value)}
@@ -445,12 +340,12 @@ function Arriendos() {
                     </div>
 
                     <div className="col-12 col-md-7">
-                      <label className="form-label arriendo-label mb-1">
+                      <label htmlFor="arriendo-comuna" className="form-label arriendo-label mb-1">
                         Comuna (Opciones autorizadas) *
                       </label>
                       <div className="input-group input-group-sm">
                         <span className="input-group-text arriendo-input-icon"><i className="bi bi-search"></i></span>
-                        <select
+                        <select id="arriendo-comuna"
                           className={`form-select form-select-sm rounded-end-1${errores.comuna ? ' is-invalid' : ''}`}
                           value={form.comuna}
                           disabled={!regionSeleccionada}
@@ -468,10 +363,10 @@ function Arriendos() {
                     </div>
 
                     <div className="col-12">
-                      <label className="form-label arriendo-label mb-1">
+                      <label htmlFor="arriendo-direccion" className="form-label arriendo-label mb-1">
                         Dirección Exacta de la Obra *
                       </label>
-                      <input
+                      <input id="arriendo-direccion"
                         type="text"
                         className={claseCampo('direccion')}
                         placeholder="Ej: Pasaje Los Aromos 740, Faena Constructora Sur"
@@ -485,13 +380,13 @@ function Arriendos() {
                   </div>
 
                   <h4 className="arriendo-modal-section-title mb-3">
-                    3. Período de Arriendo y Cálculo de Tarifa
+                    Período de Arriendo y Cálculo de Tarifa
                   </h4>
 
                   <div className="row g-3 mb-3">
                     <div className="col-12 col-md-6">
-                      <label className="form-label arriendo-label mb-1">Fecha de Inicio *</label>
-                      <input
+                      <label htmlFor="arriendo-fecha" className="form-label arriendo-label mb-1">Fecha de Inicio *</label>
+                      <input id="arriendo-fecha"
                         type="date"
                         className={claseCampo('fechaInicio')}
                         value={form.fechaInicio}
@@ -503,8 +398,8 @@ function Arriendos() {
                     </div>
 
                     <div className="col-12 col-md-6">
-                      <label className="form-label arriendo-label mb-1">Días de Arriendo *</label>
-                      <input
+                      <label htmlFor="arriendo-dias" className="form-label arriendo-label mb-1">Días de Arriendo *</label>
+                      <input id="arriendo-dias"
                         type="number"
                         min="1"
                         max="90"
